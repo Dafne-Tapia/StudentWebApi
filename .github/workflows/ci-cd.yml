@@ -1,0 +1,49 @@
+name: CI-CD StudentWebApi
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studentwebapi-deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Construir imagen Docker
+        run: docker build -t studentwebapi:latest .
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Desplegar contenedores
+        run: docker compose -p studentwebapi up -d --no-build
+
+      - name: Verificar contenedores
+        run: docker compose -p studentwebapi ps
+
+  verify:
+    needs: deploy
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Verificar API
+        run: |
+          curl --fail --retry 15 --retry-delay 3 --retry-all-errors http://localhost:8091/Course
+
